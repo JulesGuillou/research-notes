@@ -1,0 +1,60 @@
+\documentclass[12pt,a4paper,DIV=12,numbers=noenddot,headings=normal,parskip=half]{scrartcl}
+\usepackage{booktabs,graphicx}
+\usepackage[colorlinks=true,urlcolor=blue]{hyperref}
+\graphicspath{{../generated/figures/}}
+\setkomafont{caption}{\small}
+\setkomafont{captionlabel}{\bfseries}
+\newcommand{\chart}[2]{\begin{figure}[h!]\includegraphics[width=\linewidth]{#1}\caption{#2}\end{figure}}
+\begin{document}
+{\large CUDA experiment 01}\par
+{\LARGE\raggedright\bfseries How pinned host allocation delays an unrelated GPU kernel\par}
+\subsection*{Abstract}
+We measured how long an unrelated one-thread kernel takes to complete immediately after the CPU allocates pinned host memory. Across 1, 4 and 8 GiB totals, dividing the same bytes into smaller allocations reduced the remaining first-launch delay. A Windows trace shows GPU page-table updates occurring during the allocation calls and continuing after the final call returns. Allocation size affects both the amount of work left at launch and the time spent allocating.
+
+\section{What the benchmark measures}
+\chart{trial}{Logical sequence for two layouts with the same total byte count. The host blocks remain allocated and untouched by the kernel. The allocation bars depict memory layout; their widths do not represent elapsed time.}
+
+Each trial starts with a warmed CUDA context, a preallocated device word and a drained stream. The CPU calls \texttt{cudaMallocHost} sequentially until it has allocated the specified total. Without an intentional pause, it submits one thread to write four bytes to the device word and waits for stream synchronization. Then it repeats the launch. A four-byte device-to-host copy checks the result after timing. There is no copy or kernel per host block.
+
+RTX 5090, Windows WDDM, driver 616.92, CUDA 13.4. Five shuffled repetitions per condition yielded 75 unprofiled trials including the no-allocation control.
+\clearpage
+\section{Chunk size and startup time}
+\chart{first}{Time from submission through first synchronization. Dots show medians and whiskers span five trials. The rightmost point in each panel (rust) represents a single allocation. The time axis is logarithmic.}
+\chart{startup}{Elapsed time from starting allocation to completing the first kernel, measured per trial. The same colors and whiskers apply. The linear axis is shared across totals.}
+
+Without a host allocation, median first completion was 0.045 ms. One allocation of 1, 4 or 8 GiB raised it to 76.31, 235.84 or 426.81 ms respectively. With 16 MiB chunks the corresponding medians were 2.01, 1.87 and 1.98 ms. At 8 GiB the lowest observed median end-to-end startup was 1577 ms with 256 MiB chunks, compared with 1760 ms using 16 MiB chunks and 1945 ms using one block.
+\clearpage
+\section{When the mapping work happens}
+A separate Nsight Systems 2026.5.1 capture follows two 4 GiB trials. The overview includes the entire allocation phase. The detail aligns both trials at the final allocation return so the horizontal distance to GPU start can be compared directly.
+\chart{sweep-timeline}{Left: the upper strip marks CPU allocation calls, bars count system-wide DxgKrnl page-table updates in 10 ms bins, and the dashed line marks final return. Right: ticks are individual updates after return. The downward triangle marks CPU submission and the upward triangle marks GPU start. Both rows share the time scale within each column and the event-count scale on the left.}
+
+In the single-allocation trial, 5 updates occurred before the final return and 4246 afterwards, with the GPU starting 278.62 ms after return. With 64 chunks, 4260 updates occurred before return and 67 afterwards. The GPU started after 4.16 ms. Measured from the CPU submission marker, the waits to GPU start were 278.611 and 4.149 ms respectively. Once executing, the kernel took 0.864 microseconds in both trials. The two trials have similar event counts over the whole interval but markedly different distributions around the final return.
+
+The counts describe events in a system-wide trace. Their timing supports overlap between allocation and GPU mapping work. It does not identify a specific fence dependency or establish that CPU pages continued to be pinned after the allocation returned.
+\clearpage
+\section{Can a device synchronization isolate the benchmark?}
+After a single 4 GiB allocation, we compared immediate launch with two preparation steps. The first calls \texttt{cudaDeviceSynchronize()} on an already drained device. The second enqueues a four-byte \texttt{cudaMemsetAsync} on the preallocated device word and then calls the same synchronization. The timer for the unrelated kernel starts after preparation returns. Each condition ran five times in shuffled order.
+
+\begin{table}[h!]\caption{Host wall-clock times in ms (median, with observed range in brackets). First completion runs from just before kernel submission through stream synchronization. Total runs from allocation start through that same synchronization, including preparation.}
+\small\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}rrr@{}}\toprule
+Preparation & Setup & First completion & Total\\\midrule
+No allocation & 0.000 & 0.037 [0.018--0.056] & 0.0\\
+Immediate & 0.000 & 240.086 [220.930--259.846] & 1029.2\\
+Device sync & 0.018 & 237.511 [224.192--251.133] & 1033.3\\
+Memset + device sync & 221.378 & 0.079 [0.069--0.086] & 1054.9\\
+\bottomrule\end{tabular*}\end{table}
+
+\section*{Conclusion}
+A fixed sleep after allocation gives no completion signal. For warmed benchmarks on this system, enqueue a four-byte \texttt{cudaMemsetAsync} on a preallocated device word after the final host allocation. Call \texttt{cudaDeviceSynchronize()}, check success, then start the timer. The next kernel completed in 0.069--0.086 ms across five trials. Apply the same preparation to every variant and include its cost when reporting end-to-end startup.
+
+\section*{References and related work}
+{\footnotesize\setlength{\parskip}{3pt}
+NVIDIA. \href{https://docs.nvidia.com/cuda/cuda-programming-guide/02-basics/asynchronous-execution.html}{\emph{CUDA Programming Guide: Asynchronous Execution}}. Defines synchronization in terms of previously submitted work.
+
+NVIDIA. \href{https://developer.nvidia.com/blog/how-implement-performance-metrics-cuda-cc/}{\emph{How to Implement Performance Metrics in CUDA C/C++}}. Explains synchronization boundaries for CPU wall-clock timing and GPU event timing.
+
+Microsoft. \href{https://learn.microsoft.com/en-us/windows-hardware/drivers/display/device-paging-queues}{\emph{Device Paging Queues}}. Describes queued GPU page-table updates and paging fences. This gives context for Figure 4. The trace leaves the specific dependency unresolved.
+
+NVIDIA Developer Forums. \href{https://forums.developer.nvidia.com/t/cudamemcpy-behaving-asynchronously-with-drivers-471-11/184165}{\emph{cudaMemcpy behaving asynchronously with drivers 471.11+}}. A related user report describes launch latency after a transfer with pinned buffers. Our experiment isolates allocation without transferring the buffers.
+}
+\end{document}

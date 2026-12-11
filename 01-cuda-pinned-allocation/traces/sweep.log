@@ -1,0 +1,26 @@
+Collecting data...
+Generating 'C:\Users\KREMEN~1\AppData\Local\Temp\nsys-Kremenchuk\nsys-report-b793.qdstrm'
+
+[1/1] [0%                          ] sweep.nsys-rep
+[1/1] [0%                          ] sweep.nsys-rep
+[1/1] [1%                          ] sweep.nsys-rep
+[1/1] [2%                          ] sweep.nsys-rep
+[1/1] [5%                          ] sweep.nsys-rep
+[1/1] [6%                          ] sweep.nsys-rep
+[1/1] [8%                          ] sweep.nsys-rep
+[1/1] [9%                          ] sweep.nsys-rep
+[1/1] [11%                         ] sweep.nsys-rep
+[1/1] [13%                         ] sweep.nsys-rep
+[1/1] [=15%                        ] sweep.nsys-rep
+[1/1] [=16%                        ] sweep.nsys-rep
+[1/1] [==18%                       ] sweep.nsys-rep
+[1/1] [==19%                       ] sweep.nsys-rep
+[1/1] [==20%                       ] sweep.nsys-rep
+[1/1] [=========44%                ] sweep.nsys-rep
+[1/1] [=========45%                ] sweep.nsys-rep
+[1/1] [=======================96%  ] sweep.nsys-rep
+[1/1] [========================98% ] sweep.nsys-rep
+[1/1] [========================100%] sweep.nsys-rep
+[1/1] [========================100%] sweep.nsys-rep
+Generated:
+	C:\Users\Kremenchuk\Documents\research-notes\01-cuda-pinned-allocation\traces/sweep.nsys-rep
