@@ -1,0 +1,16 @@
+method,rep,upload_to_kernel_us,kernel_to_readback_us,kernel_api_return_before_upload_end_us,readback_api_return_before_kernel_end_us
+same-stream,1,71.842,79.938,32.303,181.963
+cross-stream,1,71.586,80.994,71.37,222.135
+no-events,1,69.505,80.162,82.849,236.131
+cross-stream,2,70.274,81.378,80.317,231.774
+same-stream,2,69.218,75.042,79.964,230.808
+no-events,2,69.409,80.674,88.919,243.601
+cross-stream,3,69.41,100.067,86.194,229.219
+same-stream,3,73.73,84.546,83.901,233.874
+no-events,3,70.945,67.841,89.428,245.217
+no-events,4,71.137,80.386,73.707,227.33
+same-stream,4,69.153,81.73,74.632,224.715
+cross-stream,4,69.826,80.61,86.076,226.966
+no-events,5,68.929,80.45,89.473,243.655
+same-stream,5,70.21,79.33,87.808,241.319
+cross-stream,5,68.866,79.874,85.504,230.305

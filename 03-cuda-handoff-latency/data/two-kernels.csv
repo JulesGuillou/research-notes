@@ -1,0 +1,16 @@
+rep,condition,wall_us,n,fill_us,period_us,drain_us
+1,two-kernels serial same-stream 5242880 1048576 94,515,1,0,0,0
+1,two-kernels serial cross-stream 5242880 1048576 94,588.7,1,0,0,0
+1,two-kernels serial no-events 5242880 1048576 94,470.3,1,0,0,0
+2,two-kernels serial cross-stream 5242880 1048576 94,545.1,1,0,0,0
+2,two-kernels serial same-stream 5242880 1048576 94,472,1,0,0,0
+2,two-kernels serial no-events 5242880 1048576 94,469.5,1,0,0,0
+3,two-kernels serial cross-stream 5242880 1048576 94,542.4,1,0,0,0
+3,two-kernels serial same-stream 5242880 1048576 94,469.4,1,0,0,0
+3,two-kernels serial no-events 5242880 1048576 94,469.6,1,0,0,0
+4,two-kernels serial no-events 5242880 1048576 94,482.5,1,0,0,0
+4,two-kernels serial same-stream 5242880 1048576 94,468.2,1,0,0,0
+4,two-kernels serial cross-stream 5242880 1048576 94,625.5,1,0,0,0
+5,two-kernels serial no-events 5242880 1048576 94,479.9,1,0,0,0
+5,two-kernels serial same-stream 5242880 1048576 94,472.8,1,0,0,0
+5,two-kernels serial cross-stream 5242880 1048576 94,547.7,1,0,0,0

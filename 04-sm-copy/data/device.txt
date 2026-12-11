@@ -1,0 +1,1 @@
+NVIDIA GeForce RTX 5090, SMs=170 maxThreadsPerSM=1536 warp=32 copyRegs/thread=18 staticShared=0 local/thread=0 maxResidentBlocks/SM=6

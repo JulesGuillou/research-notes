@@ -1,0 +1,71 @@
+\documentclass[12pt,a4paper,DIV=12,numbers=noenddot,headings=normal,parskip=half]{scrartcl}
+\usepackage{booktabs,graphicx}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{../generated/}}
+\setkomafont{caption}{\small}
+\newcommand{\chart}[2]{\begin{figure}[h!]\includegraphics[width=\linewidth]{#1}\caption{#2}\end{figure}}
+\begin{document}
+{\large CUDA experiment 03}\par
+{\LARGE\bfseries DMA and kernel handoff latency\par}
+\subsection*{Abstract}
+On a GeForce RTX 5090 under Windows WDDM, successive DMA copies typically started within a microsecond of one another, even across a stream dependency. The largest stream-sensitive change was between two dependent kernels. A directly submitted cross-stream pair had a median gap of 40 microseconds; graph replay of the captured dependency reduced it to 0.19. Copy/compute boundaries retained gaps of tens of microseconds.
+
+\section{Stream placement and graph replay}
+H denotes a 5 MiB upload, D a 1 MiB readback and K a one-thread kernel targeting 94 microseconds. The workload uses pinned host memory and warmed nonblocking streams. We measured seven isolated pairs and a six-operation HHKKDD chain on Windows build 26300, WDDM 3.2, driver 616.92 and CUDA 13.4. Each condition ran five times in shuffled order, with the starting stream alternated across repetitions.
+
+\begin{table}[h!]\caption{Median GPU end-to-start gap in microseconds, isolated pairs. Plain uses one stream. Event adds a same-stream record/wait. Cross places adjacent operations on distinct submission streams linked by that event. Graph columns describe stream placement during capture.}
+\small\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}rrrrrr@{}}\toprule
+&\multicolumn{3}{c}{Direct submission}&\multicolumn{3}{c}{Warm graph replay}\\
+Pair & Plain & Event & Cross & Plain & Event & Cross\\\midrule
+H to H &0.51&0.51&0.51&0.51&0.54&0.51\\
+D to D &0.58&0.54&0.54&0.54&0.54&0.54\\
+H to D &0.51&0.51&0.54&0.51&0.54&0.51\\
+D to H &0.58&0.54&0.54&0.58&0.54&0.54\\
+H to K &40.83&37.38&39.71&41.70&46.66&38.37\\
+K to D &45.54&49.51&52.61&56.13&56.58&47.01\\
+K to K &3.52&4.13&40.06&0.19&0.19&0.19\\\bottomrule
+\end{tabular*}\end{table}
+
+In the full chain, the kernel gap was 3.90 microseconds on one stream and 41.25 across streams. Cross-stream capture gave 0.19 on warm replay; both kernels executed on the same replay stream. Direct isolated cross-stream K to K ranged from 31.65 to 239.43 microseconds.
+
+\clearpage
+\section{How does handoff latency scale with work?}
+We submitted $H\to K_1\to K_2\to D$ directly on one stream. At $1\times$, H uploads 5 MiB, each kernel targets 94 microseconds, and D reads back 1 MiB. We scaled all four operations together from $1\times$ to $10\times$, with five traced trials per size in shuffled order. Each marker is a median.
+
+\chart{worksize-absolute}{Time from the end of one GPU operation to the start of the next. Across the ten sizes, median gaps stayed within 69--72 microseconds for upload to kernel (rounded), 2.6--4.1 between kernels and 78--80 for kernel to readback.}
+
+\chart{worksize-relative}{The same three gaps as a percentage of chain time. For each trial, we divided each gap by elapsed GPU time from upload start through readback end before taking the median.}
+
+The median chain time grew from 451 to 3119 microseconds. The combined gap share fell from 33.8\% to 4.9\% in this sweep.
+
+\textbf{Comparing baselines.} At $1\times$, median gaps in chain order were 69.2, 3.6 and 78.5 microseconds here. Table~1 used isolated pairs (40.8, 3.5, 45.5). The earlier sweep ran this same chain interleaved with pipeline trials (34.5, 2.6, 42.6). Its upload-to-kernel gap reached 74 once in five trials. The cause of the baseline shift remains unresolved. Both sweeps show a smaller relative gap at $10\times$.
+\clearpage
+\section{Replacing DMA with copy kernels}
+\small On one stream, we compared \texttt{cudaMemcpyAsync} with kernels copying 16-byte words to or from the same mapped pinned buffers. Compute stayed fixed at 94 microseconds per kernel. Each condition ran five times in shuffled order, separately with and without tracing.
+
+\chart{copy-chain}{5 MiB upload, two kernels, 1 MiB readback. Each row is the trial with the median GPU span.}
+
+Both copy kernels together reduced the median H-to-$K_1$ gap from 71.2 to 4.0 microseconds and $K_2$-to-D from 78.2 to 1.0. Copies took longer (103 versus 94 microseconds up, 20 versus 19 down). At 50 MiB, the upload kernel cost 90 extra microseconds and replacing only that transfer increased chain time.
+
+\begin{table}[h!]\caption{Median unprofiled time from first submission through synchronization ($\mu$s).}
+\small\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}rrrr@{}}\toprule
+Upload / readback & DMA both & Kernel up & Kernel down & Kernel both\\\midrule
+160 / 32 KiB &271&219&295&255\\
+5 / 1 MiB &462&399&392&332\\
+50 / 10 MiB &1481&1493&1418&1433\\\bottomrule
+\end{tabular*}\end{table}
+
+In the isolated 5/1 MiB chain, using SM copies for both transfers shortened the handoffs and reduced median time through synchronization from 462 to 332 microseconds. When independent work can overlap a transfer, the copy kernel also consumes SM resources. Our companion study, \emph{SM copy bandwidth and contention}~\cite{study04}, found no general completion-time advantage that would justify that tradeoff across workloads.
+
+\clearpage
+\section*{Related work}
+Wilper, Knight and Cohen explain how to read CPU launch calls and GPU activity intervals in Nsight Systems~\cite{wilper2020}. Their launch-latency interval starts at the host request. Our handoff interval starts when the preceding GPU operation ends.
+
+Hoffman and Oh measure host launch overhead and device runtime separately for repeated CUDA Graph launches~\cite{hoffman2024}. Section~1 examines a finer-grained question: how much time elapses between two dependent GPU activities during a warm replay?
+
+Study~04 measures the completion time of an upload and an independent workload~\cite{study04}. DMA gave the lower median across the tested upload-and-compute pairs. SM copies delivered higher aggregate bandwidth for simultaneous upload and readback without competing compute. Those results delimit the serial-chain finding in Section~3.
+
+\renewcommand{\refname}{Bibliography}
+\bibliographystyle{unsrt}
+\bibliography{references}
+\end{document}

@@ -1,0 +1,16 @@
+rep,condition,wall_us,n,fill_us,period_us,drain_us
+1,handoff serial same-stream 5242880 1048576 94,483.8,1,0,0,0
+1,handoff serial cross-stream 5242880 1048576 94,806.9,1,0,0,0
+1,handoff serial no-events 5242880 1048576 94,594.2,1,0,0,0
+2,handoff serial cross-stream 5242880 1048576 94,392.4,1,0,0,0
+2,handoff serial same-stream 5242880 1048576 94,360.3,1,0,0,0
+2,handoff serial no-events 5242880 1048576 94,359.8,1,0,0,0
+3,handoff serial cross-stream 5242880 1048576 94,363.7,1,0,0,0
+3,handoff serial same-stream 5242880 1048576 94,686.6,1,0,0,0
+3,handoff serial no-events 5242880 1048576 94,356.4,1,0,0,0
+4,handoff serial no-events 5242880 1048576 94,356.8,1,0,0,0
+4,handoff serial same-stream 5242880 1048576 94,371.7,1,0,0,0
+4,handoff serial cross-stream 5242880 1048576 94,385.1,1,0,0,0
+5,handoff serial no-events 5242880 1048576 94,1011.5,1,0,0,0
+5,handoff serial same-stream 5242880 1048576 94,351.1,1,0,0,0
+5,handoff serial cross-stream 5242880 1048576 94,559.2,1,0,0,0

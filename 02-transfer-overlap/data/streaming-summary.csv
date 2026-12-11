@@ -1,0 +1,15 @@
+work,order,method,period_us,min_us,max_us,traced_kernel_us
+One thread,alone,none,,,,929.463
+One thread,read-first,dma,2222.46,2215.2,2231.05,929.527
+One thread,read-first,kernel-D2H,1037.96,1037.77,1038.08,929.848
+One thread,read-first,kernel-H2D,1029.35,1028.8,1045.88,939.48
+One thread,upload-first,dma,1130.77,1124.13,1152.65,929.72
+One thread,upload-first,kernel-D2H,1037.94,1037.34,1042.03,929.784
+One thread,upload-first,kernel-H2D,1031.31,1028.86,1044.22,939.48
+Streaming,alone,none,,,,990.905
+Streaming,read-first,dma,2272.15,2264.92,2278.17,980.505
+Streaming,read-first,kernel-D2H,1064.25,1055.79,1068.52,1035.2269999999999
+Streaming,read-first,kernel-H2D,1300.86,1261.21,1354.18,1325.6335
+Streaming,upload-first,dma,1199.67,1193.01,1224.62,1018.3620000000001
+Streaming,upload-first,kernel-D2H,1062.73,1058.73,1134.04,1034.554
+Streaming,upload-first,kernel-H2D,1291.3,1264.76,1357.18,1369.2510000000002

@@ -1,0 +1,67 @@
+\documentclass[12pt,a4paper,DIV=12,numbers=noenddot,headings=normal,parskip=half]{scrartcl}
+\usepackage{booktabs,graphicx}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{../generated/}}
+\setkomafont{caption}{\small}
+\newcommand{\chart}[2]{\begin{figure}[h!]\includegraphics[width=\linewidth]{#1}\caption{#2}\end{figure}}
+\begin{document}
+{\large CUDA experiment 02}\par
+{\Large\bfseries\raggedright Transfer overlap in a three-stream CUDA pipeline\par}
+\small\textbf{Abstract.}
+On an RTX 5090 under Windows WDDM, a 50 MiB upload, a producer kernel and a 10 MiB readback run on three streams with three reusable slots. With a one-thread producer, submitting the next upload before the current readback cut the output period from 2.222 to 1.131 ms. Replacing a DMA copy with an SM kernel also recovered throughput, even when it slowed a bandwidth-bound producer.
+
+\section{Three stages, three slots}
+Each batch owns its pinned input, device input/output and pinned output until readback completes. Batches cycle through slots A, B and C. Before reusing a slot, the CPU waits for the previous readback, consumes its output tag and writes a new input tag. This caps unfinished batches at three. The rest of the payload is preinitialized.
+
+\chart{three-slot-startup}{Top: an optimistic schedule permits simultaneous upload, compute and readback for three different batches. Middle: the measured readback-first DMA schedule with the one-thread producer. Bottom: colored bars are CPU submissions; gray bars are blocking waits for slot reuse. All panels share one clock and scale. Batch numbers carry their slot letter.}
+
+\clearpage
+\section{Which operation should the host submit next?}
+Consider kernel 128 in slot C. Its input has already arrived. Readback 128 must wait for kernel 128 to finish. Upload 129 uses slot A and can proceed as soon as the CPU consumes readback 126. With those dependencies satisfied, the host can submit either copy first.
+
+\chart{three-slot-orders}{Host submission order appears above each measured GPU timeline. H denotes upload, K compute and D readback. The same trace window is aligned to the start of kernel 128 in each run. Both use three slots, direct CUDA streams and DMA in both directions.}
+
+\textbf{Readback first.} After launching K128, the CPU queues a wait for its completion on the readback stream and submits D128. It then acquires slot A and submits H129. H129 started 1.208 ms after K128 began, just after D128 finished. Its upload overlapped none of K128.
+
+\textbf{Upload first.} After launching K128, the CPU acquires slot A and submits H129 before queueing D128. H129 started 0.114 ms after K128 began and overlapped 0.816 ms of its 0.930 ms execution. The per-batch events and slot ownership are identical in both schedules.
+
+In both traces, the GPU executed the two independent DMA transfers in CPU submission order, even though they used separate streams.
+
+\clearpage
+\section{When readback must be submitted first}
+If the host schedule is fixed, one transfer can use an SM copy kernel to bypass the DMA ordering constraint. Study~03 measures serial handoff latency~\cite{study03}; Study~04 benchmarks standalone copy resources and concurrent compute~\cite{study04}. Here the question is which direction, if either, to move onto the SMs in a three-slot pipeline.
+
+We stress the resource shared with the copies: device memory bandwidth. The streaming producer scales 704 MiB of device-resident vectors into a separate 704 MiB output every batch. Both arrays exceed L2. It also reads and updates the slot's batch tag. A separate Nsight Compute run measured 85.3\% of sustained DRAM throughput and 1.3\% of sustained SM throughput. Its isolated GPU duration was 0.991 ms, compared with 0.929 ms for the one-thread control. This is a bandwidth-contention stress case; severity depends on the application's access pattern.
+
+\begin{table}[h!]\caption{Fixed readback-first schedule. Producer duration is the median of 256 GPU activities in a representative trace. Batch period is the five-run unprofiled median. All values are milliseconds.}
+\small\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}rrrr@{}}\toprule
+&\multicolumn{2}{c}{One-thread producer}&\multicolumn{2}{c}{Streaming producer}\\
+Transfer method & Producer & Period & Producer & Period\\\midrule
+DMA both ways &0.930&2.222&0.981&2.272\\
+SM upload &0.939&1.029&1.326&1.301\\
+SM readback &0.930&1.038&1.035&1.064\\\bottomrule
+\end{tabular*}\end{table}
+
+Moving the 50 MiB upload onto the SMs prolonged the streaming producer by 35\% relative to readback-first DMA. Moving the 10 MiB readback instead cost about 6\% and cut the batch period by 53\%. The one-thread control shows why the choice was less apparent with light compute: either workaround produced a period near 1.03 ms. On this bandwidth-heavy workload, the smaller SM readback was the better workaround.
+
+\clearpage
+\section{Which schedule and transfer method to use?}
+\chart{streaming-period}{Time between completed outputs; lower is better. Both producers use the same 50 MiB upload, 10 MiB readback and three slots. Bars are medians of five shuffled unprofiled trials; whiskers show the full range. Each trial averages 254 steady-state output intervals.}
+
+\textbf{If order is flexible,} issue the ready upload before the blocked readback. DMA then delivered one output every 1.131 ms with the light producer and 1.200 ms with streaming. With streaming, moving the upload to the SMs in this already reordered schedule increased the period to 1.291 ms.
+
+\textbf{If order is fixed,} test moving the smaller transfer onto the SMs and measure time through completed outputs. In the readback-first streaming pipeline this gave 1.064 ms per batch. It recovered overlap while imposing a smaller producer penalty than the SM upload. The transfer-size ratio and the producer's memory traffic both matter.
+
+\textbf{Conditions.} RTX 5090, driver 616.92, CUDA 13.4, Windows build 26300, WDDM 3.2 and hardware scheduling enabled. All returned tags were checked. Traces verified slot ownership at each reuse. Timing and hardware-counter runs were separate.
+\clearpage
+\section*{Related work}
+Harris shows how a dependent readback queued ahead of an independent upload prevents overlap on a Tesla C1060 with one copy engine. Reordering the same operations changes the result. His C2050 example illustrates why the outcome depends on the available transfer paths~\cite{harris}.
+
+In a Windows reproducer on the NVIDIA Developer Forums, the author reports sequential execution and a change in the reported asynchronous-engine count when hardware GPU scheduling was enabled. A second machine retained overlap with either setting~\cite{forum}. Our measurements use one RTX 5090 configuration with hardware scheduling enabled; they do not isolate the effect of that setting.
+
+Microsoft describes the WDDM scheduler, display driver and GPU submission path~\cite{wddm}. This gives context for the Windows measurements. The observed false dependency is a timing result; the trace does not identify which layer assigns the copies to a queue.
+
+\renewcommand{\refname}{Bibliography}
+\bibliographystyle{unsrt}
+\bibliography{references}
+\end{document}

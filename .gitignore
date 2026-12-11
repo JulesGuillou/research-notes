@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.sqlite
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
+*/data/repeat-*
+*/traces/repeat-*
